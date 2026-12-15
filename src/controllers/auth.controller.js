@@ -12,16 +12,6 @@ export const registerFarmer = asyncHandler(async (req, res) => {
   });
 });
 
-export const registerDealer = asyncHandler(async (req, res) => {
-  const result = await authService.registerDealer(req.body);
-
-  return sendSuccess(res, {
-    statusCode: 201,
-    message: 'Dealer registered successfully. Awaiting admin approval.',
-    data: result
-  });
-});
-
 export const login = asyncHandler(async (req, res) => {
   const result = await authService.login(req.body);
 

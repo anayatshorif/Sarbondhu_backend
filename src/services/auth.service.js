@@ -6,7 +6,7 @@ import { signToken } from '../utils/jwt.js';
 
 const SALT_ROUNDS = 12;
 
-async function ensureUserUnique({ phone, email }) {
+export async function ensureUserUnique({ phone, email }) {
   const conditions = [{ phone }];
   if (email) conditions.push({ email });
 
@@ -36,62 +36,6 @@ export async function registerFarmer(payload) {
   });
 
   return { user: user.toJSON() };
-}
-
-export async function registerDealer(payload, options = {}) {
-  const phone = payload.phone.trim();
-  const email = payload.email ? payload.email.trim().toLowerCase() : undefined;
-  const licenseNumber = payload.licenseNumber.trim();
-  const approvalStatus = options.approvalStatus || 'pending';
-
-  await ensureUserUnique({ phone, email });
-
-  const existingLicense = await Dealer.findOne({ licenseNumber }).lean();
-  if (existingLicense) {
-    throw new ApiError(409, 'A dealer with this license number already exists', [
-      { field: 'licenseNumber', message: 'licenseNumber already exists' }
-    ]);
-  }
-
-  const hashedPassword = await bcrypt.hash(payload.password, SALT_ROUNDS);
-
-  let user;
-  try {
-    user = await User.create({
-      name: payload.name.trim(),
-      phone,
-      email,
-      password: hashedPassword,
-      role: 'dealer'
-    });
-
-    const dealerData = {
-      user: user._id,
-      shopName: payload.shopName.trim(),
-      licenseNumber,
-      nidNumber: payload.nidNumber ? payload.nidNumber.trim() : undefined,
-      shopAddress: payload.shopAddress.trim(),
-      contactPhone: payload.contactPhone ? payload.contactPhone.trim() : undefined,
-      location: payload.location
-        ? { type: 'Point', coordinates: payload.location.coordinates }
-        : undefined,
-      approvalStatus
-    };
-
-    if (approvalStatus === 'approved') {
-      dealerData.approvedBy = options.approvedBy || null;
-      dealerData.approvedAt = new Date();
-    }
-
-    const dealer = await Dealer.create(dealerData);
-
-    return { user: user.toJSON(), dealer: dealer.toJSON() };
-  } catch (error) {
-    if (user) {
-      await User.deleteOne({ _id: user._id });
-    }
-    throw error;
-  }
 }
 
 export async function login(payload) {
