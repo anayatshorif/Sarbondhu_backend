@@ -4,8 +4,6 @@ import Dealer from '../models/Dealer.js';
 import { ApiError } from '../utils/ApiError.js';
 import { signToken } from '../utils/jwt.js';
 
-const SALT_ROUNDS = 12;
-
 export async function ensureUserUnique({ phone, email }) {
   const conditions = [{ phone }];
   if (email) conditions.push({ email });
@@ -17,25 +15,6 @@ export async function ensureUserUnique({ phone, email }) {
       { field, message: `${field} already exists` }
     ]);
   }
-}
-
-export async function registerFarmer(payload) {
-  const phone = payload.phone.trim();
-  const email = payload.email ? payload.email.trim().toLowerCase() : undefined;
-
-  await ensureUserUnique({ phone, email });
-
-  const hashedPassword = await bcrypt.hash(payload.password, SALT_ROUNDS);
-
-  const user = await User.create({
-    name: payload.name.trim(),
-    phone,
-    email,
-    password: hashedPassword,
-    role: 'farmer'
-  });
-
-  return { user: user.toJSON() };
 }
 
 export async function login(payload) {

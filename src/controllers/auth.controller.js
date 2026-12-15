@@ -2,16 +2,6 @@ import { sendSuccess } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import * as authService from '../services/auth.service.js';
 
-export const registerFarmer = asyncHandler(async (req, res) => {
-  const result = await authService.registerFarmer(req.body);
-
-  return sendSuccess(res, {
-    statusCode: 201,
-    message: 'Farmer registered successfully',
-    data: result
-  });
-});
-
 export const login = asyncHandler(async (req, res) => {
   const result = await authService.login(req.body);
 
