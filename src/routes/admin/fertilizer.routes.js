@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import * as fertilizerController from '../../controllers/fertilizer.controller.js';
 import { validate } from '../../middleware/validate.js';
+import { uploadSingleImage } from '../../middleware/upload.js';
 import {
   createFertilizerRules,
   updateFertilizerRules,
@@ -27,6 +28,21 @@ router.post(
   adjustCentralStockRules,
   validate,
   fertilizerController.adjustCentralStock
+);
+
+router.post(
+  '/:id/image',
+  fertilizerIdRules,
+  validate,
+  uploadSingleImage('image'),
+  fertilizerController.uploadFertilizerImage
+);
+
+router.delete(
+  '/:id/image',
+  fertilizerIdRules,
+  validate,
+  fertilizerController.deleteFertilizerImage
 );
 
 export default router;

@@ -1,6 +1,7 @@
 import { sendSuccess } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import * as fertilizerService from '../services/fertilizer.service.js';
+import * as mediaService from '../services/media.service.js';
 
 export const createFertilizer = asyncHandler(async (req, res) => {
   const result = await fertilizerService.createFertilizer(req.body, req.user._id);
@@ -58,6 +59,26 @@ export const adjustCentralStock = asyncHandler(async (req, res) => {
   return sendSuccess(res, {
     statusCode: 200,
     message: 'Central stock adjusted successfully',
+    data: result
+  });
+});
+
+export const uploadFertilizerImage = asyncHandler(async (req, res) => {
+  const result = await mediaService.uploadFertilizerImage(req.params.id, req.file);
+
+  return sendSuccess(res, {
+    statusCode: 200,
+    message: 'Fertilizer image uploaded successfully',
+    data: result
+  });
+});
+
+export const deleteFertilizerImage = asyncHandler(async (req, res) => {
+  const result = await mediaService.deleteFertilizerImage(req.params.id);
+
+  return sendSuccess(res, {
+    statusCode: 200,
+    message: 'Fertilizer image deleted successfully',
     data: result
   });
 });
