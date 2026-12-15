@@ -1,0 +1,56 @@
+import { sendSuccess } from '../utils/ApiResponse.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
+import * as dealerService from '../services/dealer.service.js';
+
+export const createDealer = asyncHandler(async (req, res) => {
+  const result = await dealerService.createDealerByAdmin(req.body, req.user._id);
+
+  return sendSuccess(res, {
+    statusCode: 201,
+    message: 'Dealer created successfully',
+    data: result
+  });
+});
+
+export const listDealers = asyncHandler(async (req, res) => {
+  const result = await dealerService.listDealers(req.query);
+
+  return sendSuccess(res, {
+    statusCode: 200,
+    message: 'Dealers retrieved successfully',
+    data: result
+  });
+});
+
+export const getDealerById = asyncHandler(async (req, res) => {
+  const result = await dealerService.getDealerById(req.params.id);
+
+  return sendSuccess(res, {
+    statusCode: 200,
+    message: 'Dealer retrieved successfully',
+    data: result
+  });
+});
+
+export const updateDealer = asyncHandler(async (req, res) => {
+  const result = await dealerService.updateDealer(req.params.id, req.body, req.user._id);
+
+  return sendSuccess(res, {
+    statusCode: 200,
+    message: 'Dealer updated successfully',
+    data: result
+  });
+});
+
+export const updateDealerApproval = asyncHandler(async (req, res) => {
+  const result = await dealerService.updateDealerApproval(req.params.id, req.body, req.user._id);
+  const message = req.body.approvalStatus === 'approved'
+    ? 'Dealer approved successfully'
+    : 'Dealer rejected successfully';
+
+  return sendSuccess(res, {
+    statusCode: 200,
+    message,
+    data: result
+  });
+});

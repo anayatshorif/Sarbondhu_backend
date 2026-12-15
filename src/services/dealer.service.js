@@ -1,0 +1,181 @@
+import Dealer from '../models/Dealer.js';
+import DealerStock from '../models/DealerStock.js';
+import User from '../models/User.js';
+import { ApiError } from '../utils/ApiError.js';
+import { getPagination, buildPaginationMeta } from '../utils/pagination.js';
+import { escapeRegex } from '../utils/regex.js';
+import * as authService from './auth.service.js';
+
+function populateDealer(query) {
+  return query.populate('user', 'name phone email isActive role');
+}
+
+export async function createDealerByAdmin(payload, adminId) {
+  const approvalStatus = payload.approvalStatus || 'approved';
+  return authService.registerDealer(payload, { approvalStatus, approvedBy: adminId });
+}
+
+export async function listDealers(query = {}) {
+  const { page, limit, skip } = getPagination(query);
+  const filter = {};
+
+  if (query.approvalStatus) filter.approvalStatus = query.approvalStatus;
+  if (query.search) {
+    const regex = new RegExp(escapeRegex(query.search.trim()), 'i');
+    filter.$or = [{ shopName: regex }, { licenseNumber: regex }, { shopAddress: regex }];
+  }
+
+  const [dealers, total] = await Promise.all([
+    populateDealer(Dealer.find(filter).select('-__v'))
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Dealer.countDocuments(filter)
+  ]);
+
+  return {
+    dealers,
+    pagination: buildPaginationMeta({ total, page, limit })
+  };
+}
+
+export async function getDealerById(id) {
+  const dealer = await populateDealer(Dealer.findById(id).select('-__v')).lean();
+  if (!dealer) {
+    throw new ApiError(404, 'Dealer not found');
+  }
+  return { dealer };
+}
+
+export async function updateDealer(id, payload, adminId) {
+  const dealer = await Dealer.findById(id);
+  if (!dealer) {
+    throw new ApiError(404, 'Dealer not found');
+  }
+
+  if (payload.licenseNumber !== undefined) {
+    const licenseNumber = payload.licenseNumber.trim();
+    if (licenseNumber !== dealer.licenseNumber) {
+      const existing = await Dealer.findOne({
+        licenseNumber,
+        _id: { $ne: dealer._id }
+      }).lean();
+      if (existing) {
+        throw new ApiError(409, 'A dealer with this license number already exists', [
+          { field: 'licenseNumber', message: 'licenseNumber already exists' }
+        ]);
+      }
+    }
+    dealer.licenseNumber = licenseNumber;
+  }
+
+  if (payload.shopName !== undefined) dealer.shopName = payload.shopName.trim();
+  if (payload.nidNumber !== undefined) dealer.nidNumber = payload.nidNumber ? payload.nidNumber.trim() : undefined;
+  if (payload.shopAddress !== undefined) dealer.shopAddress = payload.shopAddress.trim();
+  if (payload.contactPhone !== undefined) dealer.contactPhone = payload.contactPhone ? payload.contactPhone.trim() : undefined;
+
+  if (payload.location !== undefined) {
+    dealer.location = {
+      type: 'Point',
+      coordinates: payload.location.coordinates
+    };
+  }
+
+  await dealer.save();
+
+  if (payload.isActive !== undefined) {
+    await User.findByIdAndUpdate(dealer.user, { isActive: payload.isActive });
+  }
+
+  const populated = await populateDealer(Dealer.findById(dealer._id).select('-__v')).lean();
+  return { dealer: populated };
+}
+
+export async function updateDealerApproval(id, payload, adminId) {
+  const dealer = await Dealer.findById(id);
+  if (!dealer) {
+    throw new ApiError(404, 'Dealer not found');
+  }
+
+  if (payload.approvalStatus === 'approved') {
+    dealer.approvalStatus = 'approved';
+    dealer.approvedBy = adminId;
+    dealer.approvedAt = new Date();
+    dealer.rejectionReason = undefined;
+  } else {
+    dealer.approvalStatus = 'rejected';
+    dealer.approvedBy = adminId;
+    dealer.approvedAt = null;
+    dealer.rejectionReason = payload.rejectionReason.trim();
+  }
+
+  await dealer.save();
+
+  const populated = await populateDealer(Dealer.findById(dealer._id).select('-__v')).lean();
+  return { dealer: populated };
+}
+
+export async function getDealerProfile(userId) {
+  const dealer = await populateDealer(Dealer.findOne({ user: userId }).select('-__v')).lean();
+  if (!dealer) {
+    throw new ApiError(404, 'Dealer profile not found');
+  }
+  return { dealer };
+}
+
+export async function updateDealerProfile(userId, payload) {
+  const dealer = await Dealer.findOne({ user: userId });
+  if (!dealer) {
+    throw new ApiError(404, 'Dealer profile not found');
+  }
+
+  if (payload.shopName !== undefined) dealer.shopName = payload.shopName.trim();
+  if (payload.shopAddress !== undefined) dealer.shopAddress = payload.shopAddress.trim();
+  if (payload.contactPhone !== undefined) {
+    dealer.contactPhone = payload.contactPhone ? payload.contactPhone.trim() : undefined;
+  }
+  if (payload.location !== undefined) {
+    dealer.location = {
+      type: 'Point',
+      coordinates: payload.location.coordinates
+    };
+  }
+
+  await dealer.save();
+
+  const populated = await populateDealer(Dealer.findById(dealer._id).select('-__v')).lean();
+  return { dealer: populated };
+}
+
+export async function getDealerStock(userId, query = {}) {
+  const dealer = await Dealer.findOne({ user: userId }).select('shopName approvalStatus').lean();
+  if (!dealer) {
+    throw new ApiError(404, 'Dealer profile not found');
+  }
+
+  const { page, limit, skip } = getPagination(query);
+  const filter = { dealer: dealer._id };
+  if (query.fertilizerId) filter.fertilizer = query.fertilizerId;
+
+  const [stock, total] = await Promise.all([
+    DealerStock.find(filter)
+      .select('-__v')
+      .populate('fertilizer', 'name brand type unit pricePerUnit description nutrientComposition image isActive')
+      .sort({ updatedAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    DealerStock.countDocuments(filter)
+  ]);
+
+  return {
+    dealer: {
+      _id: dealer._id,
+      shopName: dealer.shopName,
+      approvalStatus: dealer.approvalStatus
+    },
+    stock,
+    pagination: buildPaginationMeta({ total, page, limit })
+  };
+}
