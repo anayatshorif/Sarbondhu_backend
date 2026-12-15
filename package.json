@@ -7,7 +7,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node src/scripts/dev.js",
-    "seed:admin": "node src/scripts/seedAdmin.js"
+    "seed:admin": "node src/scripts/seedAdmin.js",
+    "seed:mock": "node src/scripts/seedData.js"
   },
   "keywords": [
     "sarbondu",
