@@ -10,6 +10,10 @@ import { errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
 
+// Deployed behind nginx on the same machine: take the client address from X-Forwarded-For
+// only when the request came from a local proxy.
+app.set('trust proxy', 'loopback');
+
 app.use(helmet());
 app.use(
   cors({
