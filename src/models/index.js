@@ -6,3 +6,4 @@ export { default as StockAllocation } from './StockAllocation.js';
 export { default as Sale } from './Sale.js';
 export { default as StockMovement } from './StockMovement.js';
 export { default as CropRecommendation } from './CropRecommendation.js';
+export { default as ActivityLog } from './ActivityLog.js';

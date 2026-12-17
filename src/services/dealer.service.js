@@ -6,6 +6,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { getPagination, buildPaginationMeta } from '../utils/pagination.js';
 import { escapeRegex } from '../utils/regex.js';
 import { ensureUserUnique } from './auth.service.js';
+import { logActivity } from './activity.service.js';
 
 const SALT_ROUNDS = 12;
 
@@ -73,7 +74,14 @@ export async function createDealerAccount(payload, options = {}) {
 
 export async function createDealerByAdmin(payload, adminId) {
   const approvalStatus = payload.approvalStatus || 'approved';
-  return createDealerAccount(payload, { approvalStatus, approvedBy: adminId });
+  const result = await createDealerAccount(payload, { approvalStatus, approvedBy: adminId });
+  await logActivity({
+    action: 'dealer_created',
+    targetType: 'dealer',
+    targetName: result.dealer.shopName,
+    performedBy: adminId
+  });
+  return result;
 }
 
 export async function listDealers(query = {}) {
@@ -147,9 +155,16 @@ export async function updateDealer(id, payload, adminId) {
 
   await dealer.save();
 
+  let action = 'dealer_updated';
   if (payload.isActive !== undefined) {
-    await User.findByIdAndUpdate(dealer.user, { isActive: payload.isActive });
+    const previous = await User.findByIdAndUpdate(dealer.user, { isActive: payload.isActive });
+    const otherFields = Object.keys(payload).filter((key) => key !== 'isActive');
+    if (previous && previous.isActive !== payload.isActive && !otherFields.length) {
+      action = payload.isActive ? 'dealer_activated' : 'dealer_deactivated';
+    }
   }
+
+  await logActivity({ action, targetType: 'dealer', targetName: dealer.shopName, performedBy: adminId });
 
   const populated = await populateDealer(Dealer.findById(dealer._id).select('-__v')).lean();
   return { dealer: populated };

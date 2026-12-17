@@ -4,6 +4,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { getPagination, buildPaginationMeta } from '../utils/pagination.js';
 import { escapeRegex } from '../utils/regex.js';
 import { runInTransaction } from '../utils/transaction.js';
+import { logActivity } from './activity.service.js';
 
 const nutrientFields = ['nitrogen', 'phosphorus', 'potassium', 'sulfur', 'zinc'];
 
@@ -70,6 +71,13 @@ export async function createFertilizer(payload, adminId) {
     return created;
   });
 
+  await logActivity({
+    action: 'fertilizer_created',
+    targetType: 'fertilizer',
+    targetName: fertilizer.name,
+    performedBy: adminId
+  });
+
   return { fertilizer: fertilizer.toJSON() };
 }
 
@@ -125,6 +133,13 @@ export async function updateFertilizer(id, payload, adminId) {
   fertilizer.updatedBy = adminId;
   await fertilizer.save();
 
+  await logActivity({
+    action: 'fertilizer_updated',
+    targetType: 'fertilizer',
+    targetName: fertilizer.name,
+    performedBy: adminId
+  });
+
   return { fertilizer: fertilizer.toJSON() };
 }
 
@@ -138,6 +153,13 @@ export async function deactivateFertilizer(id, adminId) {
   if (!fertilizer) {
     throw new ApiError(404, 'Fertilizer not found');
   }
+
+  await logActivity({
+    action: 'fertilizer_deactivated',
+    targetType: 'fertilizer',
+    targetName: fertilizer.name,
+    performedBy: adminId
+  });
 
   return { fertilizer: fertilizer.toJSON() };
 }

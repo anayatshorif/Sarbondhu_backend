@@ -6,6 +6,7 @@ import dealerRoutes from './dealer.routes.js';
 import allocationRoutes from './allocation.routes.js';
 import reportRoutes from './report.routes.js';
 import stockMovementRoutes from './stockMovement.routes.js';
+import activityRoutes from './activity.routes.js';
 
 const router = Router();
 
@@ -16,5 +17,6 @@ router.use('/dealers', dealerRoutes);
 router.use('/allocations', allocationRoutes);
 router.use('/reports', reportRoutes);
 router.use('/stock-movements', stockMovementRoutes);
+router.use('/activity', activityRoutes);
 
 export default router;
