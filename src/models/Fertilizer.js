@@ -29,6 +29,25 @@ const fertilizerSchema = new mongoose.Schema(
       trim: true,
       maxlength: [1000, 'Description cannot exceed 1000 characters']
     },
+    category: {
+      type: String,
+      trim: true,
+      maxlength: [100, 'Category cannot exceed 100 characters']
+    },
+    npkRatio: {
+      type: String,
+      trim: true,
+      maxlength: [50, 'NPK ratio cannot exceed 50 characters']
+    },
+    usage: {
+      type: String,
+      trim: true,
+      maxlength: [1000, 'Usage cannot exceed 1000 characters']
+    },
+    recommendedCrops: {
+      type: [{ type: String, trim: true, maxlength: 50 }],
+      default: undefined
+    },
     nutrientComposition: {
       nitrogen: { type: Number, min: 0, default: 0 },
       phosphorus: { type: Number, min: 0, default: 0 },

@@ -61,6 +61,16 @@ const dealerSchema = new mongoose.Schema(
       trim: true,
       maxlength: [300, 'Shop address cannot exceed 300 characters']
     },
+    district: {
+      type: String,
+      trim: true,
+      maxlength: [100, 'District cannot exceed 100 characters']
+    },
+    upazila: {
+      type: String,
+      trim: true,
+      maxlength: [100, 'Upazila cannot exceed 100 characters']
+    },
     contactPhone: {
       type: String,
       trim: true,

@@ -14,6 +14,12 @@ function buildFertilizerFields(payload) {
   if (payload.brand !== undefined) fields.brand = payload.brand.trim();
   if (payload.type !== undefined) fields.type = payload.type;
   if (payload.description !== undefined) fields.description = payload.description.trim();
+  if (payload.category !== undefined) fields.category = payload.category ? payload.category.trim() : '';
+  if (payload.npkRatio !== undefined) fields.npkRatio = payload.npkRatio ? payload.npkRatio.trim() : '';
+  if (payload.usage !== undefined) fields.usage = payload.usage ? payload.usage.trim() : '';
+  if (payload.recommendedCrops !== undefined) {
+    fields.recommendedCrops = (payload.recommendedCrops || []).map((crop) => crop.trim()).filter(Boolean);
+  }
   if (payload.unit !== undefined) fields.unit = payload.unit;
   if (payload.pricePerUnit !== undefined) fields.pricePerUnit = payload.pricePerUnit;
   if (payload.isActive !== undefined) fields.isActive = payload.isActive;

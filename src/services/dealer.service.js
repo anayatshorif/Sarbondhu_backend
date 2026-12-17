@@ -47,6 +47,8 @@ export async function createDealerAccount(payload, options = {}) {
       nidNumber: payload.nidNumber ? payload.nidNumber.trim() : undefined,
       shopAddress: payload.shopAddress.trim(),
       contactPhone: payload.contactPhone ? payload.contactPhone.trim() : undefined,
+      district: payload.district ? payload.district.trim() : undefined,
+      upazila: payload.upazila ? payload.upazila.trim() : undefined,
       location: payload.location
         ? { type: 'Point', coordinates: payload.location.coordinates }
         : undefined,
@@ -133,6 +135,8 @@ export async function updateDealer(id, payload, adminId) {
   if (payload.nidNumber !== undefined) dealer.nidNumber = payload.nidNumber ? payload.nidNumber.trim() : undefined;
   if (payload.shopAddress !== undefined) dealer.shopAddress = payload.shopAddress.trim();
   if (payload.contactPhone !== undefined) dealer.contactPhone = payload.contactPhone ? payload.contactPhone.trim() : undefined;
+  if (payload.district !== undefined) dealer.district = payload.district ? payload.district.trim() : undefined;
+  if (payload.upazila !== undefined) dealer.upazila = payload.upazila ? payload.upazila.trim() : undefined;
 
   if (payload.location !== undefined) {
     dealer.location = {
@@ -194,6 +198,8 @@ export async function updateDealerProfile(userId, payload) {
   if (payload.contactPhone !== undefined) {
     dealer.contactPhone = payload.contactPhone ? payload.contactPhone.trim() : undefined;
   }
+  if (payload.district !== undefined) dealer.district = payload.district ? payload.district.trim() : undefined;
+  if (payload.upazila !== undefined) dealer.upazila = payload.upazila ? payload.upazila.trim() : undefined;
   if (payload.location !== undefined) {
     dealer.location = {
       type: 'Point',

@@ -17,6 +17,11 @@ const dealerStockSchema = new mongoose.Schema(
       required: true,
       min: [0, 'Available quantity cannot be negative'],
       default: 0
+    },
+    sellingPrice: {
+      type: Number,
+      min: [0, 'Selling price cannot be negative'],
+      default: undefined
     }
   },
   {

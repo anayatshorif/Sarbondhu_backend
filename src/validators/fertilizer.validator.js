@@ -32,6 +32,41 @@ export const createFertilizerRules = [
     .trim()
     .isLength({ max: 1000 })
     .withMessage('Description cannot exceed 1000 characters'),
+  body('category')
+    .optional({ values: 'null' })
+    .isString()
+    .withMessage('Category must be a string')
+    .bail()
+    .trim()
+    .isLength({ max: 100 })
+    .withMessage('Category cannot exceed 100 characters'),
+  body('npkRatio')
+    .optional({ values: 'null' })
+    .isString()
+    .withMessage('NPK ratio must be a string')
+    .bail()
+    .trim()
+    .isLength({ max: 50 })
+    .withMessage('NPK ratio cannot exceed 50 characters'),
+  body('usage')
+    .optional({ values: 'null' })
+    .isString()
+    .withMessage('Usage must be a string')
+    .bail()
+    .trim()
+    .isLength({ max: 1000 })
+    .withMessage('Usage cannot exceed 1000 characters'),
+  body('recommendedCrops')
+    .optional({ values: 'null' })
+    .isArray({ max: 20 })
+    .withMessage('Recommended crops must be a list of at most 20 items'),
+  body('recommendedCrops.*')
+    .isString()
+    .withMessage('Each crop must be a string')
+    .bail()
+    .trim()
+    .isLength({ min: 1, max: 50 })
+    .withMessage('Each crop must be between 1 and 50 characters'),
   ...nutrientFields.map((field) =>
     body(`nutrientComposition.${field}`)
       .optional()
@@ -91,6 +126,41 @@ export const updateFertilizerRules = [
     .trim()
     .isLength({ max: 1000 })
     .withMessage('Description cannot exceed 1000 characters'),
+  body('category')
+    .optional({ values: 'null' })
+    .isString()
+    .withMessage('Category must be a string')
+    .bail()
+    .trim()
+    .isLength({ max: 100 })
+    .withMessage('Category cannot exceed 100 characters'),
+  body('npkRatio')
+    .optional({ values: 'null' })
+    .isString()
+    .withMessage('NPK ratio must be a string')
+    .bail()
+    .trim()
+    .isLength({ max: 50 })
+    .withMessage('NPK ratio cannot exceed 50 characters'),
+  body('usage')
+    .optional({ values: 'null' })
+    .isString()
+    .withMessage('Usage must be a string')
+    .bail()
+    .trim()
+    .isLength({ max: 1000 })
+    .withMessage('Usage cannot exceed 1000 characters'),
+  body('recommendedCrops')
+    .optional({ values: 'null' })
+    .isArray({ max: 20 })
+    .withMessage('Recommended crops must be a list of at most 20 items'),
+  body('recommendedCrops.*')
+    .isString()
+    .withMessage('Each crop must be a string')
+    .bail()
+    .trim()
+    .isLength({ min: 1, max: 50 })
+    .withMessage('Each crop must be between 1 and 50 characters'),
   ...nutrientFields.map((field) =>
     body(`nutrientComposition.${field}`)
       .optional()

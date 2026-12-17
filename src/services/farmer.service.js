@@ -8,7 +8,26 @@ import { escapeRegex } from '../utils/regex.js';
 import { haversineDistanceKm } from '../utils/geo.js';
 
 const FERTILIZER_PUBLIC_FIELDS =
-  'name brand type description nutrientComposition unit pricePerUnit image isActive';
+  'name brand type description category npkRatio usage recommendedCrops nutrientComposition unit pricePerUnit image isActive';
+
+const ACTIVE_DEALER_USER = { path: 'user', select: 'name phone isActive', match: { isActive: true } };
+
+async function countDealersByFertilizer(fertilizerIds) {
+  if (!fertilizerIds.length) return new Map();
+
+  const rows = await DealerStock.aggregate([
+    { $match: { fertilizer: { $in: fertilizerIds }, availableQuantity: { $gt: 0 } } },
+    { $lookup: { from: 'dealers', localField: 'dealer', foreignField: '_id', as: 'dealer' } },
+    { $unwind: '$dealer' },
+    { $match: { 'dealer.approvalStatus': 'approved' } },
+    { $lookup: { from: 'users', localField: 'dealer.user', foreignField: '_id', as: 'user' } },
+    { $unwind: '$user' },
+    { $match: { 'user.isActive': true } },
+    { $group: { _id: '$fertilizer', count: { $sum: 1 } } }
+  ]);
+
+  return new Map(rows.map((row) => [String(row._id), row.count]));
+}
 
 export async function listFertilizers(query = {}) {
   const { page, limit, skip } = getPagination(query);
@@ -34,6 +53,11 @@ export async function listFertilizers(query = {}) {
       .lean(),
     Fertilizer.countDocuments(filter)
   ]);
+
+  const counts = await countDealersByFertilizer(fertilizers.map((item) => item._id));
+  for (const fertilizer of fertilizers) {
+    fertilizer.dealerCount = counts.get(String(fertilizer._id)) || 0;
+  }
 
   return {
     fertilizers,
@@ -82,16 +106,17 @@ export async function getNearbyDealers(query) {
     }
   };
 
-  const [dealers, total] = await Promise.all([
+  let [dealers, total] = await Promise.all([
     Dealer.find(nearbyFilter)
       .select('shopName shopAddress contactPhone location profilePicture approvalStatus user')
-      .populate('user', 'name phone')
+      .populate(ACTIVE_DEALER_USER)
       .skip(skip)
       .limit(limit)
       .lean(),
     Dealer.countDocuments(countFilter)
   ]);
 
+  dealers = dealers.filter((dealer) => dealer.user);
   const dealerIds = dealers.map((dealer) => dealer._id);
   const stockByDealer = new Map();
 
@@ -158,17 +183,17 @@ export async function getFertilizerDealers(fertilizerId, query = {}) {
     fertilizer: fertilizer._id,
     availableQuantity: { $gt: 0 }
   })
-    .select('dealer availableQuantity')
+    .select('dealer availableQuantity sellingPrice')
     .populate({
       path: 'dealer',
       match: { approvalStatus: 'approved' },
-      select: 'shopName shopAddress contactPhone location profilePicture user',
-      populate: { path: 'user', select: 'name phone' }
+      select: 'shopName shopAddress district upazila contactPhone location profilePicture user',
+      populate: ACTIVE_DEALER_USER
     })
     .lean();
 
   let dealers = stocks
-    .filter((stock) => stock.dealer)
+    .filter((stock) => stock.dealer && stock.dealer.user)
     .map((stock) => {
       const dealer = stock.dealer;
       const coordinates = dealer.location?.coordinates;
@@ -185,6 +210,8 @@ export async function getFertilizerDealers(fertilizerId, query = {}) {
           _id: dealer._id,
           shopName: dealer.shopName,
           shopAddress: dealer.shopAddress,
+          district: dealer.district,
+          upazila: dealer.upazila,
           contactPhone: dealer.contactPhone,
           location: dealer.location,
           profilePicture: dealer.profilePicture,
@@ -192,6 +219,7 @@ export async function getFertilizerDealers(fertilizerId, query = {}) {
         },
         availableQuantity: stock.availableQuantity,
         pricePerUnit: fertilizer.pricePerUnit,
+        sellingPrice: stock.sellingPrice ?? fertilizer.pricePerUnit,
         unit: fertilizer.unit,
         distanceKm
       };
