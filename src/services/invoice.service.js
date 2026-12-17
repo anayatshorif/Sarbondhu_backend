@@ -228,6 +228,7 @@ export async function findInvoices(dealerId, { skip = 0, limit = 20, match = {} 
   const byId = new Map(fertilizers.map((f) => [String(f._id), f]));
 
   const invoices = rows.map((row) => ({
+    id: row._id,
     invoiceNo: row.invoiceNo || null,
     buyerName: row.buyerName || null,
     buyerPhone: row.buyerPhone || null,

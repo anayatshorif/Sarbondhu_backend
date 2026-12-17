@@ -121,6 +121,7 @@ test('legacy sales without an invoice number still show in history', async () =>
   assert.equal(res.body.data.invoices.length, 1);
   const inv = res.body.data.invoices[0];
   assert.equal(inv.invoiceNo, null);
+  assert.ok(inv.id, 'legacy rows still need a stable id');
   assert.equal(inv.total, 54);
   assert.equal(inv.items[0].fertilizer.name, 'Urea');
 });
