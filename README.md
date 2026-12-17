@@ -110,6 +110,7 @@ Health check: `GET http://localhost:5000/api/v1/health`
 | `npm start` | Start server without watch. |
 | `npm run seed:admin` | Create admin account from `ADMIN_*` variables. |
 | `npm run seed:mock` | Seed/refresh mock testing dataset. |
+| `npm test` | Run API tests on an in-memory MongoDB (never touches `MONGO_URI`). |
 
 ## User Roles & Access
 
@@ -160,6 +161,7 @@ Base URL: `/api/v1`
 | GET | `/health` | Public | API status and DB connection state |
 | POST | `/auth/login` | Public | Login with `phone` or `email` + `password`; returns JWT |
 | GET | `/auth/me` | Any authenticated user | Current user (+ dealer profile for dealers) |
+| PATCH | `/auth/password` | Any authenticated user | Change own password `{ currentPassword, newPassword }` (8-72 chars) |
 
 ### Admin — Fertilizers
 
@@ -185,6 +187,10 @@ All require `Authorization: Bearer <adminToken>`.
 | GET | `/admin/dealers/:id` | Dealer detail incl. verified documents |
 | PATCH | `/admin/dealers/:id` | Update dealer profile fields / `isActive` |
 | PATCH | `/admin/dealers/:id/approval` | `{ approvalStatus: "approved" \| "rejected", rejectionReason? }` |
+| PATCH | `/admin/dealers/:id/password` | Reset dealer password `{ newPassword }` |
+| GET | `/admin/dealers/:id/stock` | Dealer stock, one row per active fertilizer (`quantity`, `sellingPrice`, `hasStock`) |
+| PUT | `/admin/dealers/:id/stock/:fertilizerId` | Set dealer stock directly `{ quantity, sellingPrice? }` (logs a `dealer_adjust` movement) |
+| POST | `/admin/dealers/:id/stock/:fertilizerId/adjust` | Add or remove stock `{ delta }`; never below zero |
 
 ### Admin — Allocations & Stock
 
@@ -194,11 +200,17 @@ All require `Authorization: Bearer <adminToken>`.
 | GET | `/admin/allocations` | Allocation history with filters and pagination |
 | GET | `/admin/stock-movements` | Stock audit trail; filters: `scope`, `type`, `dealerId`, `fertilizerId`, `from`, `to`, `page`, `limit` |
 
+### Admin — Activity
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/admin/activity` | Recent admin/dealer actions (`action` code, `targetName`, `createdAt`); `limit` (default 20) |
+
 ### Admin — Reports
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/admin/reports/dashboard` | Counts, stock totals, sales totals/average value; optional `from`, `to` |
+| GET | `/admin/reports/dashboard` | Counts (incl. `activeDealers`), stock totals, sales totals/average value, `lowStock` (dealer rows under 100); optional `from`, `to` |
 | GET | `/admin/reports/sales` | Summary, by fertilizer, by dealer, daily trend; filters `from`, `to`, `dealerId`, `fertilizerId` |
 | GET | `/admin/reports/stock` | Central and dealer stock report; filters `dealerId`, `fertilizerId` |
 | GET | `/admin/reports/dealers` | Dealer sales/stock activity report; filters `from`, `to`, `dealerId`, `approvalStatus` |
@@ -218,6 +230,9 @@ All require `Authorization: Bearer <dealerToken>`.
 | GET | `/dealer/stock` | Own stock only; supports `fertilizerId`, `page`, `limit` |
 | POST | `/dealer/sales` | Record sale `{ fertilizerId, quantity, unitPrice?, buyerName?, buyerPhone?, soldAt? }` |
 | GET | `/dealer/sales` | Own sales history; filters `fertilizerId`, `from`, `to`, `page`, `limit` |
+| POST | `/dealer/invoices` | Multi-item sale `{ buyerName?, buyerPhone?, items: [{ fertilizerId, quantity }] }`; all-or-nothing, invoice number `SB-0001`..., price = dealer selling price or fertilizer price |
+| GET | `/dealer/invoices` | Own sales grouped by invoice, newest first; `page`, `limit` |
+| GET | `/dealer/dashboard` | Today / this month invoice count and revenue (Asia/Dhaka), own stock, 5 recent invoices |
 
 No dealer endpoint exists to modify stock.
 
@@ -225,11 +240,20 @@ No dealer endpoint exists to modify stock.
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/farmer/fertilizers` | Active fertilizers; filters `search`, `type`, `minPrice`, `maxPrice`, `page`, `limit` |
+| GET | `/farmer/fertilizers` | Active fertilizers with `dealerCount`; filters `search`, `type`, `minPrice`, `maxPrice`, `page`, `limit` |
 | GET | `/farmer/fertilizers/:id` | Active fertilizer detail |
-| GET | `/farmer/fertilizers/:id/dealers` | Dealer-wise availability & prices; optional `lat`, `lng`, `radius` |
+| GET | `/farmer/fertilizers/:id/dealers` | Dealer-wise availability, `sellingPrice`, district/upazila; optional `lat`, `lng`, `radius` |
 | GET | `/farmer/dealers/nearby` | Approved nearby dealers with stock; requires `lat`, `lng`; optional `radius` (km, default 10) |
 | GET | `/farmer/recommendations` | Active crop recommendations; filters `crop`, `season`, `soilType` |
+
+## Optional fields for the Android app
+
+- Fertilizer: `category`, `npkRatio`, `usage`, `recommendedCrops` (Bangla text shown to farmers).
+- Dealer: `district`, `upazila`.
+- Dealer stock: `sellingPrice` (falls back to fertilizer `pricePerUnit`).
+- Sale: `invoiceNo` (shared by all lines of one invoice).
+
+Inactive dealer accounts are hidden from farmer endpoints.
 
 ## Business Rules Enforced
 
