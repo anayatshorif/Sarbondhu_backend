@@ -2,6 +2,7 @@ import { sendSuccess } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import * as dealerService from '../services/dealer.service.js';
 import * as dealerStockAdminService from '../services/dealerStockAdmin.service.js';
+import * as mediaService from '../services/media.service.js';
 
 export const createDealer = asyncHandler(async (req, res) => {
   const result = await dealerService.createDealerByAdmin(req.body, req.user._id);
@@ -89,4 +90,24 @@ export const adjustDealerStock = asyncHandler(async (req, res) => {
     req.user._id
   );
   return sendSuccess(res, { statusCode: 200, message: 'Dealer stock adjusted successfully', data: result });
+});
+
+export const uploadDealerPhoto = asyncHandler(async (req, res) => {
+  const result = await mediaService.uploadDealerPhotoById(req.params.id, req.file);
+
+  return sendSuccess(res, {
+    statusCode: 200,
+    message: 'Dealer photo uploaded successfully',
+    data: result
+  });
+});
+
+export const deleteDealerPhoto = asyncHandler(async (req, res) => {
+  const result = await mediaService.deleteDealerPhotoById(req.params.id);
+
+  return sendSuccess(res, {
+    statusCode: 200,
+    message: 'Dealer photo deleted successfully',
+    data: result
+  });
 });

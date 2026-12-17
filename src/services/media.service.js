@@ -82,10 +82,8 @@ export async function deleteFertilizerImage(fertilizerId) {
   return { fertilizer: fertilizer.toJSON() };
 }
 
-export async function uploadDealerProfilePicture(userId, file) {
+async function setDealerPhoto(dealer, file) {
   requireFile(file, 'profilePicture');
-
-  const dealer = await getDealerForUser(userId);
   const previousPublicId = dealer.profilePicture?.publicId || null;
 
   const uploaded = await uploadImageBuffer(file.buffer, {
@@ -107,19 +105,42 @@ export async function uploadDealerProfilePicture(userId, file) {
   return { profilePicture: toMedia(dealer.profilePicture) };
 }
 
-export async function deleteDealerProfilePicture(userId) {
-  const dealer = await getDealerForUser(userId);
+async function removeDealerPhoto(dealer) {
   const publicId = dealer.profilePicture?.publicId;
-
-  if (!publicId) {
-    throw new ApiError(404, 'Profile picture not found');
-  }
-
-  await deleteImage(publicId);
   dealer.profilePicture = null;
   await dealer.save();
-
+  await removeOldMedia(publicId);
   return { profilePicture: null };
+}
+
+async function getDealerById(dealerId) {
+  const dealer = await Dealer.findById(dealerId);
+  if (!dealer) {
+    throw new ApiError(404, 'Dealer not found');
+  }
+  return dealer;
+}
+
+export async function uploadDealerProfilePicture(userId, file) {
+  return setDealerPhoto(await getDealerForUser(userId), file);
+}
+
+export async function deleteDealerProfilePicture(userId) {
+  const dealer = await getDealerForUser(userId);
+  if (!dealer.profilePicture?.publicId) {
+    throw new ApiError(404, 'Profile picture not found');
+  }
+  return removeDealerPhoto(dealer);
+}
+
+/** Admin sets a dealer's photo by dealer id. */
+export async function uploadDealerPhotoById(dealerId, file) {
+  return setDealerPhoto(await getDealerById(dealerId), file);
+}
+
+/** Admin removes a dealer's photo by dealer id; nothing to remove is fine. */
+export async function deleteDealerPhotoById(dealerId) {
+  return removeDealerPhoto(await getDealerById(dealerId));
 }
 
 export async function uploadDealerVerificationDocuments(userId, files) {

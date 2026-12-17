@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import * as dealerController from '../../controllers/dealer.controller.js';
 import { validate } from '../../middleware/validate.js';
+import { uploadSingleImage } from '../../middleware/upload.js';
 import {
   adminCreateDealerRules,
   listDealersRules,
@@ -40,6 +41,11 @@ router.patch(
   validate,
   dealerController.resetDealerPassword
 );
+
+router
+  .route('/:id/photo')
+  .post(dealerIdRules, validate, uploadSingleImage('profilePicture'), dealerController.uploadDealerPhoto)
+  .delete(dealerIdRules, validate, dealerController.deleteDealerPhoto);
 
 router.get('/:id/stock', dealerStockListRules, validate, dealerController.getDealerStock);
 router.put('/:id/stock/:fertilizerId', setDealerStockRules, validate, dealerController.setDealerStock);
