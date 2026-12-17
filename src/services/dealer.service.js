@@ -123,6 +123,15 @@ export async function updateDealer(id, payload, adminId) {
     throw new ApiError(404, 'Dealer not found');
   }
 
+  if (payload.phone !== undefined) {
+    const taken = await User.findOne({ phone: payload.phone.trim(), _id: { $ne: dealer.user } }).lean();
+    if (taken) {
+      throw new ApiError(409, 'An account with this phone already exists', [
+        { field: 'phone', message: 'phone already exists' }
+      ]);
+    }
+  }
+
   if (payload.licenseNumber !== undefined) {
     const licenseNumber = payload.licenseNumber.trim();
     if (licenseNumber !== dealer.licenseNumber) {
@@ -154,6 +163,15 @@ export async function updateDealer(id, payload, adminId) {
   }
 
   await dealer.save();
+
+  if (payload.name !== undefined || payload.phone !== undefined) {
+    const userUpdate = {};
+    if (payload.name !== undefined) userUpdate.name = payload.name.trim();
+    if (payload.phone !== undefined) {
+      userUpdate.phone = payload.phone.trim();
+    }
+    await User.findByIdAndUpdate(dealer.user, userUpdate, { runValidators: true });
+  }
 
   let action = 'dealer_updated';
   if (payload.isActive !== undefined) {

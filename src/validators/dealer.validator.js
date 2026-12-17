@@ -147,6 +147,22 @@ export const updateDealerRules = [
     }
     return true;
   }),
+  body('name')
+    .optional()
+    .isString()
+    .withMessage('Name must be a string')
+    .bail()
+    .trim()
+    .isLength({ min: 2, max: 100 })
+    .withMessage('Name must be between 2 and 100 characters'),
+  body('phone')
+    .optional()
+    .isString()
+    .withMessage('Phone number must be a string')
+    .bail()
+    .trim()
+    .matches(/^\+?[0-9]{10,15}$/)
+    .withMessage('Phone number must be 10-15 digits'),
   body('shopName')
     .optional()
     .isString()

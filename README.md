@@ -185,7 +185,7 @@ All require `Authorization: Bearer <adminToken>`.
 | GET | `/admin/dealers` | List with `approvalStatus`, `search`, `page`, `limit` |
 | POST | `/admin/dealers` | Create dealer account + profile (default `approved`) |
 | GET | `/admin/dealers/:id` | Dealer detail incl. verified documents |
-| PATCH | `/admin/dealers/:id` | Update dealer profile fields / `isActive` |
+| PATCH | `/admin/dealers/:id` | Update dealer profile fields / `isActive`; owner `name` and login `phone` too |
 | PATCH | `/admin/dealers/:id/approval` | `{ approvalStatus: "approved" \| "rejected", rejectionReason? }` |
 | PATCH | `/admin/dealers/:id/password` | Reset dealer password `{ newPassword }` |
 | GET | `/admin/dealers/:id/stock` | Dealer stock, one row per active fertilizer (`quantity`, `sellingPrice`, `hasStock`) |
