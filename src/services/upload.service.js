@@ -1,6 +1,11 @@
-import cloudinary from '../config/cloudinary.js';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { env } from '../config/env.js';
 import { ApiError } from '../utils/ApiError.js';
+
+// Images are kept as files in env.uploadDir and served at /uploads/<publicId>.
+// publicId is the file's path inside that folder, e.g. fertilizers/<id>/<uuid>.jpg.
 
 const ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 
@@ -8,55 +13,54 @@ export function isAllowedImageType(mimetype) {
   return ALLOWED_IMAGE_MIME_TYPES.includes(mimetype);
 }
 
-function ensureCloudinaryConfigured() {
-  if (!env.cloudinary.cloudName || !env.cloudinary.apiKey || !env.cloudinary.apiSecret) {
-    throw new ApiError(503, 'Cloudinary is not configured');
+/** File extension from the file's real content, or null when it is not a JPEG, PNG or WEBP. */
+export function detectImageType(buffer) {
+  if (!buffer || buffer.length < 12) return null;
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return 'jpg';
+  if (buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    return 'png';
   }
+  if (buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP') {
+    return 'webp';
+  }
+  return null;
 }
 
-export function uploadImageBuffer(buffer, { folder }) {
-  ensureCloudinaryConfigured();
+function resolveInside(relative) {
+  const root = path.resolve(env.uploadDir);
+  const target = path.resolve(root, String(relative));
+  if (path.isAbsolute(String(relative)) || !target.startsWith(root + path.sep)) {
+    throw new ApiError(400, 'Invalid file path', [{ field: 'publicId', message: 'Invalid file path' }]);
+  }
+  return target;
+}
 
-  return new Promise((resolve, reject) => {
-    const uploadStream = cloudinary.uploader.upload_stream(
-      {
-        folder,
-        resource_type: 'image'
-      },
-      (error, result) => {
-        if (error || !result) {
-          reject(
-            new ApiError(502, 'Failed to upload image to Cloudinary', [
-              { field: 'file', message: error?.message || 'Upload failed' }
-            ])
-          );
-          return;
-        }
+export async function uploadImageBuffer(buffer, { folder }) {
+  const extension = detectImageType(buffer);
+  if (!extension) {
+    throw new ApiError(400, 'Only JPEG, PNG and WEBP images are allowed', [
+      { field: 'file', message: 'Only JPEG, PNG and WEBP images are allowed' }
+    ]);
+  }
 
-        resolve({
-          publicId: result.public_id,
-          secureUrl: result.secure_url
-        });
-      }
-    );
+  const publicId = path.posix.join(folder, `${randomUUID()}.${extension}`);
+  const target = resolveInside(publicId);
+  await fs.mkdir(path.dirname(target), { recursive: true });
+  await fs.writeFile(target, buffer, { flag: 'wx' });
 
-    uploadStream.end(buffer);
-  });
+  return { publicId, secureUrl: `/uploads/${publicId}` };
 }
 
 export async function deleteImage(publicId) {
   if (!publicId) return;
-
-  ensureCloudinaryConfigured();
-
+  const target = resolveInside(publicId);
   try {
-    await cloudinary.uploader.destroy(publicId, {
-      resource_type: 'image',
-      invalidate: true
-    });
+    await fs.unlink(target);
   } catch (error) {
-    throw new ApiError(502, 'Failed to delete image from Cloudinary', [
-      { field: 'publicId', message: error.message || 'Deletion failed' }
-    ]);
+    if (error.code !== 'ENOENT') {
+      throw new ApiError(500, 'Failed to delete image', [
+        { field: 'publicId', message: error.message || 'Deletion failed' }
+      ]);
+    }
   }
 }

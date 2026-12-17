@@ -32,7 +32,7 @@ async function removeOldMedia(publicId) {
   try {
     await deleteImage(publicId);
   } catch (error) {
-    console.warn(`Failed to delete old Cloudinary media ${publicId}: ${error.message}`);
+    console.warn(`Failed to delete old image ${publicId}: ${error.message}`);
   }
 }
 
@@ -46,7 +46,7 @@ export async function uploadFertilizerImage(fertilizerId, file) {
 
   const previousPublicId = fertilizer.image?.publicId || null;
   const uploaded = await uploadImageBuffer(file.buffer, {
-    folder: `sarbondu/fertilizers/${fertilizer._id}`
+    folder: `fertilizers/${fertilizer._id}`
   });
 
   fertilizer.image = uploaded;
@@ -89,7 +89,7 @@ export async function uploadDealerProfilePicture(userId, file) {
   const previousPublicId = dealer.profilePicture?.publicId || null;
 
   const uploaded = await uploadImageBuffer(file.buffer, {
-    folder: `sarbondu/dealers/${dealer._id}/profile`
+    folder: `dealers/${dealer._id}/profile`
   });
 
   dealer.profilePicture = uploaded;
@@ -136,7 +136,7 @@ export async function uploadDealerVerificationDocuments(userId, files) {
   try {
     for (const file of files) {
       const media = await uploadImageBuffer(file.buffer, {
-        folder: `sarbondu/dealers/${dealer._id}/documents`
+        folder: `dealers/${dealer._id}/documents`
       });
       uploaded.push(media);
     }

@@ -39,6 +39,12 @@ const apiLimiter = rateLimit({
   }
 });
 
+// Uploaded images. In production nginx serves this folder directly; this covers local runs.
+// The folder is looked up per request so it always follows env.uploadDir.
+app.use('/uploads', (req, res, next) =>
+  express.static(env.uploadDir, { index: false, maxAge: '30d', fallthrough: false })(req, res, next)
+);
+
 app.use('/api/v1', apiLimiter, routes);
 
 app.use(notFound);

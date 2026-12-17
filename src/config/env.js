@@ -1,3 +1,4 @@
+import path from 'node:path';
 import dotenv from 'dotenv';
 
 dotenv.config({ quiet: true });
@@ -19,9 +20,6 @@ export const env = {
   jwtSecret: process.env.JWT_SECRET || 'development_secret_change_me',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   corsOrigin: process.env.CORS_ORIGIN || '*',
-  cloudinary: {
-    cloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
-    apiKey: process.env.CLOUDINARY_API_KEY || '',
-    apiSecret: process.env.CLOUDINARY_API_SECRET || ''
-  }
+  // Folder for uploaded images, served at /uploads. Keep it outside the code folder in production.
+  uploadDir: path.resolve(process.env.UPLOAD_DIR || 'public/uploads')
 };
