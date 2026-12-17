@@ -1,6 +1,7 @@
 import { sendSuccess } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import * as dealerService from '../services/dealer.service.js';
+import * as dealerStockAdminService from '../services/dealerStockAdmin.service.js';
 
 export const createDealer = asyncHandler(async (req, res) => {
   const result = await dealerService.createDealerByAdmin(req.body, req.user._id);
@@ -63,4 +64,29 @@ export const resetDealerPassword = asyncHandler(async (req, res) => {
     message: 'Dealer password reset successfully',
     data: result
   });
+});
+
+export const getDealerStock = asyncHandler(async (req, res) => {
+  const result = await dealerStockAdminService.getDealerStockForAdmin(req.params.id);
+  return sendSuccess(res, { statusCode: 200, message: 'Dealer stock retrieved successfully', data: result });
+});
+
+export const setDealerStock = asyncHandler(async (req, res) => {
+  const result = await dealerStockAdminService.setDealerStock(
+    req.params.id,
+    req.params.fertilizerId,
+    req.body,
+    req.user._id
+  );
+  return sendSuccess(res, { statusCode: 200, message: 'Dealer stock updated successfully', data: result });
+});
+
+export const adjustDealerStock = asyncHandler(async (req, res) => {
+  const result = await dealerStockAdminService.adjustDealerStock(
+    req.params.id,
+    req.params.fertilizerId,
+    req.body.delta,
+    req.user._id
+  );
+  return sendSuccess(res, { statusCode: 200, message: 'Dealer stock adjusted successfully', data: result });
 });

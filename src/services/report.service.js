@@ -24,6 +24,8 @@ function toObjectId(value) {
   return new mongoose.Types.ObjectId(value);
 }
 
+const LOW_STOCK_THRESHOLD = 100;
+
 export async function getDashboard(query = {}) {
   const dateMatch = buildDateMatch('soldAt', query.from, query.to);
 
@@ -33,6 +35,8 @@ export async function getDashboard(query = {}) {
     approvedDealers,
     pendingDealers,
     totalFarmers,
+    activeDealerAgg,
+    lowStockRows,
     centralStockAgg,
     dealerStockAgg,
     salesAgg
@@ -42,6 +46,31 @@ export async function getDashboard(query = {}) {
     Dealer.countDocuments({ approvalStatus: 'approved' }),
     Dealer.countDocuments({ approvalStatus: 'pending' }),
     User.countDocuments({ role: 'farmer', isActive: true }),
+    Dealer.aggregate([
+      { $match: { approvalStatus: 'approved' } },
+      { $lookup: { from: 'users', localField: 'user', foreignField: '_id', as: 'user' } },
+      { $unwind: '$user' },
+      { $match: { 'user.isActive': true } },
+      { $count: 'count' }
+    ]),
+    DealerStock.aggregate([
+      { $match: { availableQuantity: { $lt: LOW_STOCK_THRESHOLD } } },
+      { $lookup: { from: 'fertilizers', localField: 'fertilizer', foreignField: '_id', as: 'fertilizer' } },
+      { $unwind: '$fertilizer' },
+      { $match: { 'fertilizer.isActive': true } },
+      { $lookup: { from: 'dealers', localField: 'dealer', foreignField: '_id', as: 'dealer' } },
+      { $unwind: '$dealer' },
+      { $sort: { availableQuantity: 1 } },
+      { $limit: 20 },
+      {
+        $project: {
+          _id: 0,
+          quantity: '$availableQuantity',
+          dealer: { _id: '$dealer._id', shopName: '$dealer.shopName' },
+          fertilizer: { _id: '$fertilizer._id', name: '$fertilizer.name', unit: '$fertilizer.unit' }
+        }
+      }
+    ]),
     Fertilizer.aggregate([
       { $match: { isActive: true } },
       { $group: { _id: null, totalCentralStock: { $sum: '$centralStock' } } }
@@ -72,8 +101,10 @@ export async function getDashboard(query = {}) {
       dealers: totalDealers,
       approvedDealers,
       pendingDealers,
-      farmers: totalFarmers
+      farmers: totalFarmers,
+      activeDealers: activeDealerAgg[0]?.count || 0
     },
+    lowStock: lowStockRows,
     stock: {
       totalCentralStock: centralStock,
       totalDealerStock: dealerStock

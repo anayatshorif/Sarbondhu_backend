@@ -9,6 +9,11 @@ import {
   updateDealerApprovalRules,
   resetDealerPasswordRules
 } from '../../validators/dealer.validator.js';
+import {
+  dealerStockListRules,
+  setDealerStockRules,
+  adjustDealerStockRules
+} from '../../validators/dealerStockAdmin.validator.js';
 
 const router = Router();
 
@@ -34,6 +39,15 @@ router.patch(
   resetDealerPasswordRules,
   validate,
   dealerController.resetDealerPassword
+);
+
+router.get('/:id/stock', dealerStockListRules, validate, dealerController.getDealerStock);
+router.put('/:id/stock/:fertilizerId', setDealerStockRules, validate, dealerController.setDealerStock);
+router.post(
+  '/:id/stock/:fertilizerId/adjust',
+  adjustDealerStockRules,
+  validate,
+  dealerController.adjustDealerStock
 );
 
 export default router;
