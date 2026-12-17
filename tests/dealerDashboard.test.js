@@ -33,8 +33,10 @@ test('dashboard shows today and month figures, stock and recent invoices', async
   const data = res.body.data;
   assert.deepEqual(data.today, { count: 1, revenue: 525 });
   assert.deepEqual(data.month, { count: 1, revenue: 525 });
-  assert.equal(data.recentInvoices.length, 1);
+  // Recent list is newest first and includes the legacy sale (it has no invoice number).
+  assert.equal(data.recentInvoices.length, 2);
   assert.equal(data.recentInvoices[0].invoiceNo, 'SB-0001');
+  assert.equal(data.recentInvoices[1].invoiceNo, null);
   const ureaRow = data.stock.find((row) => row.fertilizer._id === String(urea._id));
   assert.deepEqual([ureaRow.quantity, ureaRow.sellingPrice], [90, 30]);
 });

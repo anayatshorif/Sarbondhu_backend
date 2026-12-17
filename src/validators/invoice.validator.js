@@ -19,6 +19,14 @@ export const createInvoiceRules = [
     .trim()
     .isLength({ max: 100 })
     .withMessage('Buyer name cannot exceed 100 characters'),
+  body('requestId')
+    .optional({ values: 'falsy' })
+    .isString()
+    .withMessage('Request id must be a string')
+    .bail()
+    .trim()
+    .isLength({ max: 64 })
+    .withMessage('Request id cannot exceed 64 characters'),
   body('buyerPhone')
     .optional({ values: 'falsy' })
     .isString()

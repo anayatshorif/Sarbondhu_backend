@@ -12,6 +12,7 @@ import { logActivity } from './activity.service.js';
 import { buildStockRows } from './dealerStockAdmin.service.js';
 
 const round = (value) => Number(value.toFixed(2));
+const EPSILON = 0.005;
 
 export async function nextInvoiceNo(session) {
   const counter = await Counter.findOneAndUpdate(
@@ -40,6 +41,12 @@ export async function createInvoice(userId, payload) {
     throw new ApiError(403, 'Only approved dealers can record sales');
   }
 
+  const requestId = payload.requestId ? String(payload.requestId).trim() : undefined;
+  if (requestId) {
+    const earlier = await existingInvoice(dealer._id, requestId);
+    if (earlier) return { invoice: earlier };
+  }
+
   const items = payload.items.map((item) => ({
     fertilizerId: String(item.fertilizerId),
     quantity: round(Number(item.quantity))
@@ -62,7 +69,7 @@ export async function createInvoice(userId, payload) {
       ]);
     }
     const stock = stockByFertilizer.get(item.fertilizerId);
-    if (!stock || stock.availableQuantity < item.quantity) throw insufficient(index);
+    if (!stock || round(stock.availableQuantity) < item.quantity) throw insufficient(index);
     const unitPrice = stock.sellingPrice ?? fertilizer.pricePerUnit;
     return {
       index,
@@ -80,15 +87,27 @@ export async function createInvoice(userId, payload) {
   const invoiceNo = await runInTransaction(async (session) => {
     const options = session ? { session } : {};
     const applied = [];
+    let number;
 
     try {
-      const number = await nextInvoiceNo(session);
+      number = await nextInvoiceNo(session);
 
       for (const line of lines) {
+        // Round in the database so repeated decimal sales never leave 50.199999… behind.
         const updated = await DealerStock.findOneAndUpdate(
-          { dealer: dealer._id, fertilizer: line.fertilizer._id, availableQuantity: { $gte: line.quantity } },
-          { $inc: { availableQuantity: -line.quantity } },
-          { returnDocument: 'after', runValidators: true, ...options }
+          {
+            dealer: dealer._id,
+            fertilizer: line.fertilizer._id,
+            availableQuantity: { $gte: line.quantity - EPSILON }
+          },
+          [{
+            $set: {
+              availableQuantity: {
+                $max: [0, { $round: [{ $subtract: ['$availableQuantity', line.quantity] }, 2] }]
+              }
+            }
+          }],
+          { returnDocument: 'after', updatePipeline: true, ...options }
         );
         if (!updated) throw insufficient(line.index);
         applied.push(line);
@@ -101,6 +120,7 @@ export async function createInvoice(userId, payload) {
           dealer: dealer._id,
           fertilizer: line.fertilizer._id,
           invoiceNo: number,
+          requestId,
           quantity: line.quantity,
           unitPrice: line.unitPrice,
           totalPrice: line.totalPrice,
@@ -131,8 +151,13 @@ export async function createInvoice(userId, payload) {
 
       return number;
     } catch (error) {
-      // Without transactions, put back any stock already taken.
+      // Without transactions, undo what was already written.
       if (!session) {
+        if (number) {
+          const written = await Sale.find({ dealer: dealer._id, invoiceNo: number }).select('_id').lean();
+          await StockMovement.deleteMany({ referenceType: 'sale', referenceId: { $in: written.map((s) => s._id) } });
+          await Sale.deleteMany({ dealer: dealer._id, invoiceNo: number });
+        }
         for (const line of applied) {
           await DealerStock.updateOne(
             { dealer: dealer._id, fertilizer: line.fertilizer._id },
@@ -170,13 +195,15 @@ export async function createInvoice(userId, payload) {
 }
 
 // Sales of one dealer grouped by invoice number, newest first.
-export async function findInvoices(dealerId, { skip = 0, limit = 20 } = {}) {
+// Sales recorded before invoices existed have no number and show as their own invoice.
+export async function findInvoices(dealerId, { skip = 0, limit = 20, match = {} } = {}) {
   const [result] = await Sale.aggregate([
-    { $match: { dealer: new mongoose.Types.ObjectId(String(dealerId)), invoiceNo: { $type: 'string' } } },
+    { $match: { dealer: new mongoose.Types.ObjectId(String(dealerId)), ...match } },
     { $sort: { soldAt: -1, _id: 1 } },
     {
       $group: {
-        _id: '$invoiceNo',
+        _id: { $ifNull: ['$invoiceNo', { $toString: '$_id' }] },
+        invoiceNo: { $first: '$invoiceNo' },
         soldAt: { $first: '$soldAt' },
         buyerName: { $first: '$buyerName' },
         buyerPhone: { $first: '$buyerPhone' },
@@ -201,7 +228,7 @@ export async function findInvoices(dealerId, { skip = 0, limit = 20 } = {}) {
   const byId = new Map(fertilizers.map((f) => [String(f._id), f]));
 
   const invoices = rows.map((row) => ({
-    invoiceNo: row._id,
+    invoiceNo: row.invoiceNo || null,
     buyerName: row.buyerName || null,
     buyerPhone: row.buyerPhone || null,
     soldAt: row.soldAt,
@@ -222,6 +249,11 @@ export async function findInvoices(dealerId, { skip = 0, limit = 20 } = {}) {
   }));
 
   return { invoices, total: result.count[0]?.total || 0 };
+}
+
+async function existingInvoice(dealerId, requestId) {
+  const { invoices } = await findInvoices(dealerId, { limit: 1, match: { requestId } });
+  return invoices[0] || null;
 }
 
 export async function listInvoices(userId, query = {}) {

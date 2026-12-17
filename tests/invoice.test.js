@@ -109,3 +109,43 @@ test('pending dealer cannot sell', async () => {
     .send({ items: [{ fertilizerId: String(urea._id), quantity: 1 }] });
   assert.equal(res.status, 403);
 });
+
+test('legacy sales without an invoice number still show in history', async () => {
+  const { urea, d, auth } = await setup();
+  await Sale.create({
+    dealer: d.dealer._id, fertilizer: urea._id, quantity: 2, unitPrice: 27, totalPrice: 54,
+    soldAt: new Date('2026-12-01T05:00:00Z'), recordedBy: d.user._id
+  });
+  const res = await api.get('/api/v1/dealer/invoices').set('Authorization', auth);
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(res.body.data.invoices.length, 1);
+  const inv = res.body.data.invoices[0];
+  assert.equal(inv.invoiceNo, null);
+  assert.equal(inv.total, 54);
+  assert.equal(inv.items[0].fertilizer.name, 'Urea');
+});
+
+test('selling decimals leaves no unsellable remainder', async () => {
+  const { urea, d, auth } = await setup();
+  await DealerStock.updateOne({ dealer: d.dealer._id, fertilizer: urea._id }, { availableQuantity: 50.3 });
+  const sell = (quantity) => api.post('/api/v1/dealer/invoices').set('Authorization', auth)
+    .send({ items: [{ fertilizerId: String(urea._id), quantity }] });
+  assert.equal((await sell(0.1)).status, 201);
+  assert.equal(await qty(d.dealer._id, urea._id), 50.2);
+  const last = await sell(50.2);
+  assert.equal(last.status, 201, JSON.stringify(last.body));
+  assert.equal(await qty(d.dealer._id, urea._id), 0);
+});
+
+test('the same request sent twice makes one invoice', async () => {
+  const { urea, d, auth } = await setup();
+  const body = { requestId: '7f1c2b4e-1111-4222-8333-944455556666', items: [{ fertilizerId: String(urea._id), quantity: 10 }] };
+  const first = await api.post('/api/v1/dealer/invoices').set('Authorization', auth).send(body);
+  const second = await api.post('/api/v1/dealer/invoices').set('Authorization', auth).send(body);
+  assert.equal(first.status, 201, JSON.stringify(first.body));
+  assert.equal(second.status, 201, JSON.stringify(second.body));
+  assert.equal(second.body.data.invoice.invoiceNo, first.body.data.invoice.invoiceNo);
+  assert.equal(second.body.data.invoice.total, 300);
+  assert.equal(await qty(d.dealer._id, urea._id), 90);
+  assert.equal(await Sale.countDocuments({}), 1);
+});

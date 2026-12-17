@@ -32,6 +32,11 @@ const saleSchema = new mongoose.Schema(
       trim: true,
       index: true
     },
+    // Client-made id of one checkout; a resend with the same id returns the first invoice.
+    requestId: {
+      type: String,
+      trim: true
+    },
     buyerName: {
       type: String,
       trim: true,
@@ -65,6 +70,7 @@ const saleSchema = new mongoose.Schema(
 );
 
 saleSchema.index({ dealer: 1, soldAt: -1 });
+saleSchema.index({ dealer: 1, requestId: 1 }, { sparse: true });
 saleSchema.index({ fertilizer: 1, soldAt: -1 });
 
 const Sale = mongoose.model('Sale', saleSchema);
