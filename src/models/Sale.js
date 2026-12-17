@@ -27,6 +27,11 @@ const saleSchema = new mongoose.Schema(
       required: [true, 'Total price is required'],
       min: [0, 'Total price cannot be negative']
     },
+    invoiceNo: {
+      type: String,
+      trim: true,
+      index: true
+    },
     buyerName: {
       type: String,
       trim: true,
