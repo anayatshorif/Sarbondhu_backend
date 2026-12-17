@@ -11,3 +11,8 @@ export const listInvoices = asyncHandler(async (req, res) => {
   const result = await invoiceService.listInvoices(req.user._id, req.query);
   return sendSuccess(res, { statusCode: 200, message: 'Invoices retrieved successfully', data: result });
 });
+
+export const getDealerDashboard = asyncHandler(async (req, res) => {
+  const result = await invoiceService.getDealerDashboard(req.user._id);
+  return sendSuccess(res, { statusCode: 200, message: 'Dashboard retrieved successfully', data: result });
+});

@@ -9,6 +9,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { getPagination, buildPaginationMeta } from '../utils/pagination.js';
 import { runInTransaction } from '../utils/transaction.js';
 import { logActivity } from './activity.service.js';
+import { buildStockRows } from './dealerStockAdmin.service.js';
 
 const round = (value) => Number(value.toFixed(2));
 
@@ -228,4 +229,40 @@ export async function listInvoices(userId, query = {}) {
   const { page, limit, skip } = getPagination(query);
   const { invoices, total } = await findInvoices(dealer._id, { skip, limit });
   return { invoices, pagination: buildPaginationMeta({ total, page, limit }) };
+}
+
+const DHAKA_OFFSET_MS = 6 * 60 * 60 * 1000; // Bangladesh is UTC+6 all year
+
+function dhakaStartOf(unit, now = new Date()) {
+  const local = new Date(now.getTime() + DHAKA_OFFSET_MS);
+  const start = unit === 'month'
+    ? Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1)
+    : Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate());
+  return new Date(start - DHAKA_OFFSET_MS);
+}
+
+// An invoice counts once; an old single-line sale without invoiceNo counts on its own.
+async function salesSummary(dealerId, since) {
+  const [row] = await Sale.aggregate([
+    { $match: { dealer: dealerId, soldAt: { $gte: since } } },
+    {
+      $group: {
+        _id: { $ifNull: ['$invoiceNo', { $toString: '$_id' }] },
+        total: { $sum: '$totalPrice' }
+      }
+    },
+    { $group: { _id: null, count: { $sum: 1 }, revenue: { $sum: '$total' } } }
+  ]);
+  return { count: row?.count || 0, revenue: round(row?.revenue || 0) };
+}
+
+export async function getDealerDashboard(userId) {
+  const dealer = await findApprovedDealer(userId);
+  const [today, month, stock, recent] = await Promise.all([
+    salesSummary(dealer._id, dhakaStartOf('day')),
+    salesSummary(dealer._id, dhakaStartOf('month')),
+    buildStockRows(dealer._id),
+    findInvoices(dealer._id, { skip: 0, limit: 5 })
+  ]);
+  return { today, month, stock, recentInvoices: recent.invoices };
 }
