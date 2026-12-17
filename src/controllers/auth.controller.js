@@ -21,3 +21,17 @@ export const me = asyncHandler(async (req, res) => {
     data: result
   });
 });
+
+export const changePassword = asyncHandler(async (req, res) => {
+  const result = await authService.changePassword(
+    req.user._id,
+    req.body.currentPassword,
+    req.body.newPassword
+  );
+
+  return sendSuccess(res, {
+    statusCode: 200,
+    message: 'Password changed successfully',
+    data: result
+  });
+});

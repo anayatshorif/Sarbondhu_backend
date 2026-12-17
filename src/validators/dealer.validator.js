@@ -353,3 +353,13 @@ export const listSalesRules = [
     return true;
   })
 ];
+
+export const resetDealerPasswordRules = [
+  param('id').isMongoId().withMessage('Invalid dealer id'),
+  body('newPassword')
+    .isString()
+    .withMessage('Password must be a string')
+    .bail()
+    .isLength({ min: 8, max: 72 })
+    .withMessage('Password must be between 8 and 72 characters')
+];

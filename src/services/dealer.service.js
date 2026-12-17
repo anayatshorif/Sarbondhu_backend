@@ -259,3 +259,22 @@ export async function getDealerStock(userId, query = {}) {
     pagination: buildPaginationMeta({ total, page, limit })
   };
 }
+
+export async function resetDealerPassword(id, newPassword, adminId) {
+  const dealer = await Dealer.findById(id).select('user shopName').lean();
+  if (!dealer) {
+    throw new ApiError(404, 'Dealer not found');
+  }
+
+  const hashedPassword = await bcrypt.hash(newPassword, SALT_ROUNDS);
+  await User.findByIdAndUpdate(dealer.user, { password: hashedPassword });
+
+  await logActivity({
+    action: 'dealer_password_reset',
+    targetType: 'dealer',
+    targetName: dealer.shopName,
+    performedBy: adminId
+  });
+
+  return {};
+}

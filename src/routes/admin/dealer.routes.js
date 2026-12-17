@@ -6,7 +6,8 @@ import {
   listDealersRules,
   dealerIdRules,
   updateDealerRules,
-  updateDealerApprovalRules
+  updateDealerApprovalRules,
+  resetDealerPasswordRules
 } from '../../validators/dealer.validator.js';
 
 const router = Router();
@@ -26,6 +27,13 @@ router.patch(
   updateDealerApprovalRules,
   validate,
   dealerController.updateDealerApproval
+);
+
+router.patch(
+  '/:id/password',
+  resetDealerPasswordRules,
+  validate,
+  dealerController.resetDealerPassword
 );
 
 export default router;

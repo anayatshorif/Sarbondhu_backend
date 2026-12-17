@@ -54,3 +54,13 @@ export const updateDealerApproval = asyncHandler(async (req, res) => {
     data: result
   });
 });
+
+export const resetDealerPassword = asyncHandler(async (req, res) => {
+  const result = await dealerService.resetDealerPassword(req.params.id, req.body.newPassword, req.user._id);
+
+  return sendSuccess(res, {
+    statusCode: 200,
+    message: 'Dealer password reset successfully',
+    data: result
+  });
+});

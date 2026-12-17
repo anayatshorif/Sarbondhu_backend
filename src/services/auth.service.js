@@ -3,6 +3,9 @@ import User from '../models/User.js';
 import Dealer from '../models/Dealer.js';
 import { ApiError } from '../utils/ApiError.js';
 import { signToken } from '../utils/jwt.js';
+import { logActivity } from './activity.service.js';
+
+const SALT_ROUNDS = 12;
 
 export async function ensureUserUnique({ phone, email }) {
   const conditions = [{ phone }];
@@ -57,4 +60,33 @@ export async function getCurrentUser(userId) {
     user: user.toJSON(),
     dealer
   };
+}
+
+export async function changePassword(userId, currentPassword, newPassword) {
+  const user = await User.findById(userId).select('+password');
+  if (!user) {
+    throw new ApiError(404, 'User not found');
+  }
+
+  const matches = await bcrypt.compare(currentPassword, user.password);
+  if (!matches) {
+    throw new ApiError(400, 'Current password is incorrect', [
+      { field: 'currentPassword', message: 'Current password is incorrect' }
+    ]);
+  }
+
+  user.password = await bcrypt.hash(newPassword, SALT_ROUNDS);
+  await user.save();
+
+  if (user.role === 'dealer') {
+    const dealer = await Dealer.findOne({ user: user._id }).select('shopName').lean();
+    await logActivity({
+      action: 'dealer_password_changed',
+      targetType: 'user',
+      targetName: dealer ? dealer.shopName : user.name,
+      performedBy: user._id
+    });
+  }
+
+  return {};
 }
